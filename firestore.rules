@@ -1,0 +1,126 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId (uid)
+    // Fields:
+    //   - uid: string (required)
+    //   - displayName: string (required, < 100 chars)
+    //   - email: string (required, email format)
+    //   - belt: string (optional, enum)
+    //   - stripeCount: number (optional, 0-4)
+    //   - joinDate: string (optional, ISO 8601)
+    //
+    // Collection: classes
+    // Document ID: auto-generated
+    // Fields:
+    //   - uid: string (required, owner)
+    //   - date: string (required, ISO 8601)
+    //   - techniqueName: string (required, < 200 chars)
+    //   - description: string (required, < 2000 chars)
+    //   - intensity: number (required, 1-10)
+    //   - duration: number (required, > 0)
+    //   - notes: string (optional, < 5000 chars)
+    //
+    // Collection: techniques
+    // Document ID: auto-generated
+    // Fields:
+    //   - uid: string (required, owner)
+    //   - name: string (required, < 200 chars)
+    //   - category: string (required, < 100 chars)
+    //   - description: string (required, < 2000 chars)
+    //   - videoUrl: string (optional, URL format)
+    //   - difficulty: string (required, enum)
+    //   - tags: list (required, strings < 50 chars)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email']) &&
+             data.uid == request.auth.uid &&
+             data.displayName is string && data.displayName.size() < 100 &&
+             isValidEmail(data.email) &&
+             (!('belt' in data) || data.belt in ['White', 'Blue', 'Purple', 'Brown', 'Black']) &&
+             (!('stripeCount' in data) || (data.stripeCount is int && data.stripeCount >= 0 && data.stripeCount <= 4));
+    }
+
+    function isValidClass(data) {
+      return data.keys().hasAll(['uid', 'date', 'techniqueName', 'description', 'intensity', 'duration']) &&
+             data.uid == request.auth.uid &&
+             isValidDateString(data.date) &&
+             data.techniqueName is string && data.techniqueName.size() < 200 &&
+             data.description is string && data.description.size() < 2000 &&
+             data.intensity is int && data.intensity >= 1 && data.intensity <= 10 &&
+             data.duration is int && data.duration > 0;
+    }
+
+    function isValidTechnique(data) {
+      return data.keys().hasAll(['uid', 'name', 'category', 'description', 'difficulty', 'tags']) &&
+             data.uid == request.auth.uid &&
+             data.name is string && data.name.size() < 200 &&
+             data.category is string && data.category.size() < 100 &&
+             data.description is string && data.description.size() < 2000 &&
+             data.difficulty in ['Beginner', 'Intermediate', 'Advanced'] &&
+             data.tags is list && data.tags.size() <= 10;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data);
+    }
+
+    match /classes/{classId} {
+      allow read: if isAuthenticated() && resource.data.uid == request.auth.uid;
+      allow create: if isAuthenticated() && isValidClass(request.resource.data);
+      allow update: if isDocOwner() && isValidClass(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    match /techniques/{techniqueId} {
+      allow read: if isAuthenticated() && resource.data.uid == request.auth.uid;
+      allow create: if isAuthenticated() && isValidTechnique(request.resource.data);
+      allow update: if isDocOwner() && isValidTechnique(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+  }
+}

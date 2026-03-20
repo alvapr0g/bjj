@@ -1,0 +1,62 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Information about the BJJ practitioner",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "belt": { "type": "string", "enum": ["White", "Blue", "Purple", "Brown", "Black"] },
+        "stripeCount": { "type": "integer" },
+        "joinDate": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email"]
+    },
+    "ClassLog": {
+      "title": "Class Log",
+      "description": "A record of a single BJJ class",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "techniqueName": { "type": "string" },
+        "description": { "type": "string" },
+        "intensity": { "type": "integer" },
+        "duration": { "type": "integer" },
+        "notes": { "type": "string" }
+      },
+      "required": ["uid", "date", "techniqueName"]
+    },
+    "Technique": {
+      "title": "Technique",
+      "description": "A specific BJJ technique to learn or reference",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "videoUrl": { "type": "string", "format": "uri" },
+        "difficulty": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"] },
+        "tags": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["uid", "name", "category"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile documents"
+    },
+    "/classes/{classId}": {
+      "schema": "ClassLog",
+      "description": "Class log entries"
+    },
+    "/techniques/{techniqueId}": {
+      "schema": "Technique",
+      "description": "Technique database entries"
+    }
+  }
+}

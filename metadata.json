@@ -1,0 +1,5 @@
+{
+  "name": "BJJ Progress Tracker",
+  "description": "Una aplicación para documentar tu avance en Jiu Jitsu Brasileño, con registro de clases, base de datos de técnicas y asistente de IA.",
+  "requestFramePermissions": ["camera"]
+}
